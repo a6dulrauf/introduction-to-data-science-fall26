@@ -1,0 +1,185 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Code Pack: SQL Fundamentals</title><style>:root{--bg:#f7f5ef;--ink:#1b2a41;--mut:#5f6b7a;--card:#ffffff;--bd:#e0dcd0;--ac:#d9661f;--code:#1b2a41;--codefg:#f7f5ef;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}}
+:root[data-theme="dark"]{--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:var(--bg);color:var(--ink);font-family:Helvetica,Arial,sans-serif;padding:24px;line-height:1.5;max-width:980px}
+h1{font-family:Georgia,serif;margin:0 0 6px}h2{font-size:18px;margin:0}.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:16px 0}.card.hl{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:15px;cursor:pointer}
+pre{margin:0;background:var(--code);color:var(--codefg);border-radius:10px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.45}code{font-family:'Courier New',monospace}</style></head><body><h1>Code Pack: SQL Fundamentals</h1><p class="mut">Every code sample from the slides, in order, ready to copy. Press Copy code, then paste into a Colab cell. If you do not have shop.db, run the setup_shop.py card first: it creates the database. The lab file lab9.sql holds all the lab queries. Each card is labelled with its slide ID (for example W09-S09).</p><div class="card" id="c-file-lab9.sql"><div class="top"><h2>Full file: lab9.sql</h2><button onclick="cp('k-file-lab9.sql',this)">Copy code</button></div><pre><code id="k-file-lab9.sql">-- Q1: how many orders per status?
+SELECT status, COUNT(*) AS orders
+FROM orders
+GROUP BY status
+ORDER BY orders DESC;
+
+-- Q2: top 5 customers by delivered revenue
+SELECT customer_id, COUNT(*) AS orders, ROUND(SUM(total_amount)) AS revenue
+FROM orders
+WHERE status = &#x27;delivered&#x27;
+GROUP BY customer_id
+ORDER BY revenue DESC
+LIMIT 5;
+
+-- Q2b: customers with more than 12 delivered orders
+SELECT customer_id, COUNT(*) AS orders
+FROM orders
+WHERE status = &#x27;delivered&#x27;
+GROUP BY customer_id
+HAVING COUNT(*) &gt; 12
+ORDER BY orders DESC;
+
+-- Q3: top 5 products by revenue (product_id for now)
+SELECT product_id,
+       ROUND(SUM(quantity * unit_price * (1 - COALESCE(discount, 0)))) AS revenue
+FROM order_items
+GROUP BY product_id
+ORDER BY revenue DESC
+LIMIT 5;
+
+-- Q4: delivered revenue by month
+SELECT strftime(&#x27;%Y-%m&#x27;, order_date) AS month,
+       COUNT(*) AS orders,
+       ROUND(SUM(total_amount)) AS revenue
+FROM orders
+WHERE status = &#x27;delivered&#x27;
+GROUP BY month
+ORDER BY month;
+
+-- Q5a: payments per method
+SELECT method, COUNT(*) AS payments
+FROM payments
+GROUP BY method
+ORDER BY payments DESC;
+
+-- Q5b: unpaid orders (no paid date)
+SELECT COUNT(*) AS unpaid
+FROM payments
+WHERE paid_date IS NULL;
+
+-- Q6: order size with CASE
+SELECT CASE WHEN total_amount &lt; 5000 THEN &#x27;small&#x27;
+            WHEN total_amount &lt; 15000 THEN &#x27;medium&#x27;
+            ELSE &#x27;large&#x27; END AS size,
+       COUNT(*) AS orders
+FROM orders
+GROUP BY size
+ORDER BY orders DESC;
+</code></pre></div><div class="card" id="c-file-setup_shop.py"><div class="top"><h2>Full file: setup_shop.py (creates shop.db if you do not have it)</h2><button onclick="cp('k-file-setup_shop.py',this)">Copy code</button></div><pre><code id="k-file-setup_shop.py">import random
+import sqlite3
+from datetime import date, timedelta
+
+rnd = random.Random(9)
+
+
+def pick(items):
+    return items[int(rnd.random() * len(items))]
+
+
+def rint(lo, hi):
+    return lo + int(rnd.random() * (hi - lo + 1))
+
+
+CITIES = [&#x27;Karachi&#x27;] * 4 + [&#x27;Lahore&#x27;] * 3 + [&#x27;Islamabad&#x27;] * 2 + [&#x27;Peshawar&#x27;]
+PRODUCTS = [(&#x27;Earbuds Pro&#x27;, &#x27;Electronics&#x27;, 4500), (&#x27;Power Bank&#x27;, &#x27;Electronics&#x27;, 3200),
+            (&#x27;Smart Lamp&#x27;, &#x27;Electronics&#x27;, 2800), (&#x27;Phone Case&#x27;, &#x27;Electronics&#x27;, 700),
+            (&#x27;Blender&#x27;, &#x27;Home&#x27;, 6500), (&#x27;Cookware Set&#x27;, &#x27;Home&#x27;, 8000),
+            (&#x27;Bedsheet&#x27;, &#x27;Home&#x27;, 2200), (&#x27;Wall Clock&#x27;, &#x27;Home&#x27;, 1500),
+            (&#x27;Kurta&#x27;, &#x27;Fashion&#x27;, 3500), (&#x27;Sneakers&#x27;, &#x27;Fashion&#x27;, 7000),
+            (&#x27;Cap&#x27;, &#x27;Fashion&#x27;, 900), (&#x27;Backpack&#x27;, &#x27;Fashion&#x27;, 2600),
+            (&#x27;Rice 5kg&#x27;, &#x27;Grocery&#x27;, 1800), (&#x27;Cooking Oil&#x27;, &#x27;Grocery&#x27;, 1200),
+            (&#x27;Tea Pack&#x27;, &#x27;Grocery&#x27;, 650), (&#x27;Biscuits&#x27;, &#x27;Grocery&#x27;, 120),
+            (&#x27;Notebook Set&#x27;, &#x27;Stationery&#x27;, 450), (&#x27;Pen Box&#x27;, &#x27;Stationery&#x27;, 300),
+            (&#x27;Desk Organizer&#x27;, &#x27;Stationery&#x27;, 950), (&#x27;Marker Pack&#x27;, &#x27;Stationery&#x27;, 380)]
+FIRST = [&#x27;Ayesha&#x27;, &#x27;Bilal&#x27;, &#x27;Hira&#x27;, &#x27;Usman&#x27;, &#x27;Sana&#x27;, &#x27;Hamza&#x27;, &#x27;Fatima&#x27;, &#x27;Zain&#x27;, &#x27;Maryam&#x27;, &#x27;Ali&#x27;,
+         &#x27;Noor&#x27;, &#x27;Saad&#x27;, &#x27;Iqra&#x27;, &#x27;Daniyal&#x27;, &#x27;Areeba&#x27;, &#x27;Farhan&#x27;, &#x27;Mehwish&#x27;, &#x27;Talha&#x27;, &#x27;Rabia&#x27;, &#x27;Shahid&#x27;]
+LAST = [&#x27;Khan&#x27;, &#x27;Ahmed&#x27;, &#x27;Malik&#x27;, &#x27;Siddiqui&#x27;, &#x27;Raza&#x27;, &#x27;Qureshi&#x27;, &#x27;Sheikh&#x27;, &#x27;Hussain&#x27;, &#x27;Baig&#x27;, &#x27;Ansari&#x27;]
+
+con = sqlite3.connect(&#x27;shop.db&#x27;)
+cur = con.cursor()
+for t in (&#x27;payments&#x27;, &#x27;order_items&#x27;, &#x27;orders&#x27;, &#x27;products&#x27;, &#x27;customers&#x27;):
+    cur.execute(f&#x27;DROP TABLE IF EXISTS {t}&#x27;)
+cur.execute(&#x27;CREATE TABLE customers (customer_id INTEGER PRIMARY KEY, name TEXT, city TEXT, segment TEXT, joined TEXT)&#x27;)
+cur.execute(&#x27;CREATE TABLE products (product_id INTEGER PRIMARY KEY, name TEXT, category TEXT, price INTEGER)&#x27;)
+cur.execute(&#x27;CREATE TABLE orders (order_id INTEGER PRIMARY KEY, customer_id INTEGER, order_date TEXT, status TEXT, total_amount REAL)&#x27;)
+cur.execute(&#x27;CREATE TABLE order_items (item_id INTEGER PRIMARY KEY, order_id INTEGER, product_id INTEGER, quantity INTEGER, unit_price INTEGER, discount REAL)&#x27;)
+cur.execute(&#x27;CREATE TABLE payments (payment_id INTEGER PRIMARY KEY, order_id INTEGER, method TEXT, amount REAL, paid_date TEXT)&#x27;)
+
+start = date(2025, 10, 1)
+for cid in range(1, 301):
+    joined = start - timedelta(days=rint(30, 700))
+    seg = &#x27;Premium&#x27; if rnd.random() &lt; 0.2 else &#x27;Regular&#x27;
+    cur.execute(&#x27;INSERT INTO customers VALUES (?,?,?,?,?)&#x27;,
+                (cid, f&#x27;{pick(FIRST)} {pick(LAST)}&#x27;, pick(CITIES), seg, joined.isoformat()))
+for pid, (n, c, p) in enumerate(PRODUCTS, 1):
+    cur.execute(&#x27;INSERT INTO products VALUES (?,?,?,?)&#x27;, (pid, n, c, p))
+
+item_id = pay_id = 0
+for oid in range(1, 2001):
+    cid = 7 if rnd.random() &lt; 0.03 else rint(1, 300)
+    day = start + timedelta(days=int(rnd.random() * 365))
+    mon = day.month
+    r = rnd.random()
+    status = &#x27;cancelled&#x27; if r &lt; 0.08 else &#x27;returned&#x27; if r &lt; 0.13 else &#x27;pending&#x27; if (r &lt; 0.20 and day &gt; date(2026, 9, 10)) else &#x27;delivered&#x27;
+    total = 0.0
+    for _ in range(rint(1, 4)):
+        w = rnd.random()
+        pid = rint(13, 16) if w &lt; 0.35 else rint(1, 20)
+        if pid == 1 and mon &gt; 3 and rnd.random() &lt; 0.5: pid = rint(2, 20)
+        qty = rint(1, 3) if pid &lt; 13 else rint(1, 5)
+        price = PRODUCTS[pid - 1][2]
+        disc = None if rnd.random() &lt; 0.05 else pick([0, 0, 0, 0.05, 0.10])
+        item_id += 1
+        cur.execute(&#x27;INSERT INTO order_items VALUES (?,?,?,?,?,?)&#x27;, (item_id, oid, pid, qty, price, disc))
+        total += qty * price * (1 - (disc or 0))
+    cur.execute(&#x27;INSERT INTO orders VALUES (?,?,?,?,?)&#x27;, (oid, cid, day.isoformat(), status, round(total, 2)))
+    pay_id += 1
+    method = pick([&#x27;card&#x27;, &#x27;cash&#x27;, &#x27;cash&#x27;, &#x27;jazzcash&#x27;, &#x27;easypaisa&#x27;])
+    paid = None if status in (&#x27;pending&#x27;, &#x27;cancelled&#x27;) else (day + timedelta(days=rint(0, 3))).isoformat()
+    cur.execute(&#x27;INSERT INTO payments VALUES (?,?,?,?,?)&#x27;, (pay_id, oid, method, round(total, 2), paid))
+con.commit()
+for t in (&#x27;customers&#x27;, &#x27;products&#x27;, &#x27;orders&#x27;, &#x27;order_items&#x27;, &#x27;payments&#x27;):
+    print(t, cur.execute(f&#x27;SELECT COUNT(*) FROM {t}&#x27;).fetchone()[0])
+con.close()
+</code></pre></div><div class="card" id="c-W09-S07"><div class="top"><h2>W09-S07</h2><button onclick="cp('k-W09-S07',this)">Copy code</button></div><pre><code id="k-W09-S07">import sqlite3
+import pandas as pd
+
+conn = sqlite3.connect(&#x27;shop.db&#x27;)
+
+def q(sql):
+    return pd.read_sql_query(sql, conn)
+
+q(&#x27;SELECT * FROM customers LIMIT 5&#x27;)</code></pre></div><div class="card" id="c-W09-S08"><div class="top"><h2>W09-S08</h2><button onclick="cp('k-W09-S08',this)">Copy code</button></div><pre><code id="k-W09-S08">SELECT * FROM customers LIMIT 5;
+SELECT name, city FROM customers;
+SELECT DISTINCT city FROM customers;</code></pre></div><div class="card" id="c-W09-S09"><div class="top"><h2>W09-S09</h2><button onclick="cp('k-W09-S09',this)">Copy code</button></div><pre><code id="k-W09-S09">SELECT * FROM orders
+WHERE status = &#x27;delivered&#x27; AND total_amount &gt; 20000;
+SELECT name FROM products WHERE name LIKE &#x27;%Pack%&#x27;;</code></pre></div><div class="card" id="c-W09-S10"><div class="top"><h2>W09-S10</h2><button onclick="cp('k-W09-S10',this)">Copy code</button></div><pre><code id="k-W09-S10">SELECT name, price
+FROM products
+ORDER BY price DESC
+LIMIT 3;</code></pre></div><div class="card" id="c-W09-S11"><div class="top"><h2>W09-S11</h2><button onclick="cp('k-W09-S11',this)">Copy code</button></div><pre><code id="k-W09-S11">SELECT COUNT(*) AS orders,
+       SUM(total_amount) AS revenue,
+       AVG(total_amount) AS average,
+       MIN(total_amount) AS smallest,
+       MAX(total_amount) AS largest
+FROM orders;</code></pre></div><div class="card" id="c-W09-S12"><div class="top"><h2>W09-S12</h2><button onclick="cp('k-W09-S12',this)">Copy code</button></div><pre><code id="k-W09-S12">SELECT status, COUNT(*) AS orders
+FROM orders
+GROUP BY status;</code></pre></div><div class="card" id="c-W09-S13"><div class="top"><h2>W09-S13</h2><button onclick="cp('k-W09-S13',this)">Copy code</button></div><pre><code id="k-W09-S13">SELECT customer_id, COUNT(*) AS orders
+FROM orders
+WHERE status = &#x27;delivered&#x27;
+GROUP BY customer_id
+HAVING COUNT(*) &gt; 12;</code></pre></div><div class="card" id="c-W09-S15"><div class="top"><h2>W09-S15</h2><button onclick="cp('k-W09-S15',this)">Copy code</button></div><pre><code id="k-W09-S15">SELECT COUNT(*) FROM order_items;
+SELECT COUNT(discount) FROM order_items;
+SELECT AVG(discount) FROM order_items;
+SELECT * FROM payments WHERE paid_date IS NULL;
+-- WHERE paid_date = NULL never matches anything</code></pre></div><div class="card" id="c-W09-S16"><div class="top"><h2>W09-S16</h2><button onclick="cp('k-W09-S16',this)">Copy code</button></div><pre><code id="k-W09-S16">SELECT CASE WHEN total_amount &lt; 5000 THEN &#x27;small&#x27;
+            WHEN total_amount &lt; 15000 THEN &#x27;medium&#x27;
+            ELSE &#x27;large&#x27; END AS size,
+       COUNT(*) AS orders
+FROM orders
+GROUP BY size;</code></pre></div><div class="card" id="c-W09-S17"><div class="top"><h2>W09-S17</h2><button onclick="cp('k-W09-S17',this)">Copy code</button></div><pre><code id="k-W09-S17">SELECT strftime(&#x27;%Y-%m&#x27;, order_date) AS month,
+       ROUND(SUM(total_amount)) AS revenue
+FROM orders
+WHERE status = &#x27;delivered&#x27;
+GROUP BY month
+ORDER BY month;</code></pre></div><script>function cp(id,btn){var t=document.getElementById(id).textContent;var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(a);
+function done(g){btn.textContent=g?'Copied':'Select the code and copy';setTimeout(function(){btn.textContent='Copy code';},1800);}
+if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){done(true);},function(){done(false);});}else{done(ok);}}
+function go(){var h=location.hash.replace('#','');if(!h)return;var e=document.getElementById('c-'+h);if(e){e.classList.add('hl');e.scrollIntoView();}}
+window.addEventListener('load',go);window.addEventListener('hashchange',go);</script></body></html>
