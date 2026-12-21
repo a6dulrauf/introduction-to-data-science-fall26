@@ -1,0 +1,147 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Code Pack: SQL Joins and the Workflow</title><style>:root{--bg:#f7f5ef;--ink:#1b2a41;--mut:#5f6b7a;--card:#ffffff;--bd:#e0dcd0;--ac:#d9661f;--code:#1b2a41;--codefg:#f7f5ef;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}}
+:root[data-theme="dark"]{--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:var(--bg);color:var(--ink);font-family:Helvetica,Arial,sans-serif;padding:24px;line-height:1.5;max-width:980px}
+h1{font-family:Georgia,serif;margin:0 0 6px}h2{font-size:18px;margin:0}.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:16px 0}.card.hl{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:15px;cursor:pointer}
+pre{margin:0;background:var(--code);color:var(--codefg);border-radius:10px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.45}code{font-family:'Courier New',monospace}</style></head><body><h1>Code Pack: SQL Joins and the Workflow</h1><p class="mut">Every code sample from the slides, ready to copy. You need shop.db from Week 9 (run setup_shop.py from the Week 9 Code Pack if you do not have it). Full lab files first, then one card per slide, labelled with the slide ID.</p><div class="card" id="c-file-lab10.sql"><div class="top"><h2>Full file: lab10.sql</h2><button onclick="cp('k-file-lab10.sql',this)">Copy code</button></div><pre><code id="k-file-lab10.sql">-- Week 10 lab: joins on shop.db
+-- L1: delivered orders and revenue per city
+SELECT cu.city, COUNT(*) AS orders, ROUND(SUM(o.total_amount)) AS revenue
+FROM orders AS o
+INNER JOIN customers AS cu ON cu.customer_id = o.customer_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY cu.city
+ORDER BY revenue DESC;
+
+-- L2: top 5 products by delivered revenue (three tables)
+SELECT p.name, p.category,
+       SUM(oi.quantity) AS units,
+       ROUND(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount, 0)))) AS revenue
+FROM order_items AS oi
+INNER JOIN orders   AS o ON o.order_id   = oi.order_id
+INNER JOIN products AS p ON p.product_id = oi.product_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY p.product_id, p.name, p.category
+ORDER BY revenue DESC
+LIMIT 5;
+
+-- L3: customers who never had a delivered order (anti-join)
+SELECT cu.customer_id, cu.name, cu.city
+FROM customers AS cu
+LEFT JOIN orders AS o
+       ON o.customer_id = cu.customer_id AND o.status = &#x27;delivered&#x27;
+WHERE o.order_id IS NULL;
+
+-- L4: fan-out. WRONG first, then RIGHT
+SELECT COUNT(*) AS rows_after_join, SUM(o.total_amount) AS wrong_total
+FROM orders AS o
+INNER JOIN order_items AS oi ON oi.order_id = o.order_id
+WHERE o.status = &#x27;delivered&#x27;;
+
+SELECT COUNT(*) AS orders, SUM(total_amount) AS right_total
+FROM orders
+WHERE status = &#x27;delivered&#x27;;
+</code></pre></div><div class="card" id="c-file-week10.py"><div class="top"><h2>Full file: week10.py</h2><button onclick="cp('k-file-week10.py',this)">Copy code</button></div><pre><code id="k-file-week10.py">import sqlite3
+import pandas as pd
+import matplotlib
+matplotlib.use(&quot;Agg&quot;)
+import matplotlib.pyplot as plt
+
+conn = sqlite3.connect(&quot;shop.db&quot;)
+
+# SQL does the joining and the summing
+sql = &quot;&quot;&quot;
+SELECT cu.city, cu.segment, COUNT(*) AS orders, SUM(o.total_amount) AS revenue
+FROM orders AS o
+INNER JOIN customers AS cu ON cu.customer_id = o.customer_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY cu.city, cu.segment
+&quot;&quot;&quot;
+df = pd.read_sql_query(sql, conn)
+print(df)
+
+# Pandas reshapes
+pivot = df.pivot_table(index=&quot;city&quot;, columns=&quot;segment&quot;, values=&quot;revenue&quot;, aggfunc=&quot;sum&quot;)
+pivot[&quot;total&quot;] = pivot.sum(axis=1)
+pivot = pivot.sort_values(&quot;total&quot;, ascending=False)
+print(pivot.round(0))
+
+# Chart with a title that states the finding
+share = pivot[&quot;total&quot;].iloc[0] / pivot[&quot;total&quot;].sum()
+top_city = pivot.index[0]
+fig, ax = plt.subplots(figsize=(8, 4.5))
+(pivot[[&quot;Regular&quot;, &quot;Premium&quot;]] / 1e6).plot(kind=&quot;bar&quot;, stacked=True, ax=ax, color=[&quot;#2a6f97&quot;, &quot;#d9661f&quot;])
+ax.set_title(f&quot;{top_city} brings {share:.0%} of delivered revenue&quot;)
+ax.set_xlabel(&quot;City&quot;)
+ax.set_ylabel(&quot;Revenue (million PKR)&quot;)
+ax.tick_params(axis=&quot;x&quot;, rotation=0)
+fig.tight_layout()
+fig.savefig(&quot;city_revenue.png&quot;, dpi=150)
+print(&quot;saved city_revenue.png&quot;)
+conn.close()
+</code></pre></div><div class="card" id="c-W10-S07"><div class="top"><h2>W10-S07</h2><button onclick="cp('k-W10-S07',this)">Copy code</button></div><pre><code id="k-W10-S07">SELECT cu.city, COUNT(*) AS orders,
+       ROUND(SUM(o.total_amount)) AS revenue
+FROM orders AS o
+INNER JOIN customers AS cu
+  ON cu.customer_id = o.customer_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY cu.city
+ORDER BY revenue DESC;</code></pre></div><div class="card" id="c-W10-S08"><div class="top"><h2>W10-S08</h2><button onclick="cp('k-W10-S08',this)">Copy code</button></div><pre><code id="k-W10-S08">SELECT cu.segment, COUNT(*) AS orders, ROUND(AVG(o.total_amount)) AS aov
+FROM orders AS o
+INNER JOIN customers AS cu ON cu.customer_id = o.customer_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY cu.segment;</code></pre></div><div class="card" id="c-W10-S09"><div class="top"><h2>W10-S09</h2><button onclick="cp('k-W10-S09',this)">Copy code</button></div><pre><code id="k-W10-S09">SELECT p.name, p.category,
+       SUM(oi.quantity) AS units,
+       ROUND(SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount, 0)))) AS revenue
+FROM order_items AS oi
+INNER JOIN orders   AS o ON o.order_id   = oi.order_id
+INNER JOIN products AS p ON p.product_id = oi.product_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY p.product_id, p.name, p.category
+ORDER BY revenue DESC
+LIMIT 5;</code></pre></div><div class="card" id="c-W10-S11"><div class="top"><h2>W10-S11</h2><button onclick="cp('k-W10-S11',this)">Copy code</button></div><pre><code id="k-W10-S11">SELECT cu.customer_id, cu.name, cu.city
+FROM customers AS cu
+LEFT JOIN orders AS o
+  ON o.customer_id = cu.customer_id
+  AND o.status = &#x27;delivered&#x27;
+WHERE o.order_id IS NULL;</code></pre></div><div class="card" id="c-W10-S12"><div class="top"><h2>W10-S12</h2><button onclick="cp('k-W10-S12',this)">Copy code</button></div><pre><code id="k-W10-S12">-- Customers with no pending order (filter in ON): 292
+SELECT COUNT(*) AS customers_without_pending
+FROM customers AS cu
+LEFT JOIN orders AS o
+  ON o.customer_id = cu.customer_id
+  AND o.status = &#x27;pending&#x27;
+WHERE o.order_id IS NULL;</code></pre></div><div class="card" id="c-W10-S15"><div class="top"><h2>W10-S15</h2><button onclick="cp('k-W10-S15',this)">Copy code</button></div><pre><code id="k-W10-S15">SELECT COUNT(*) AS rows_after_join, SUM(o.total_amount) AS wrong_total
+FROM orders AS o
+INNER JOIN order_items AS oi ON oi.order_id = o.order_id
+WHERE o.status = &#x27;delivered&#x27;;</code></pre></div><div class="card" id="c-W10-S16"><div class="top"><h2>W10-S16</h2><button onclick="cp('k-W10-S16',this)">Copy code</button></div><pre><code id="k-W10-S16">-- Fix 1: do not join
+SELECT COUNT(*) AS orders, SUM(total_amount) AS right_total
+FROM orders
+WHERE status = &#x27;delivered&#x27;;
+
+-- Fix 2: sum the item lines
+SELECT SUM(oi.quantity * oi.unit_price * (1 - COALESCE(oi.discount, 0))) AS item_total
+FROM order_items AS oi
+INNER JOIN orders AS o ON o.order_id = oi.order_id
+WHERE o.status = &#x27;delivered&#x27;;</code></pre></div><div class="card" id="c-W10-S19"><div class="top"><h2>W10-S19</h2><button onclick="cp('k-W10-S19',this)">Copy code</button></div><pre><code id="k-W10-S19">import sqlite3
+import pandas as pd
+
+conn = sqlite3.connect(&quot;shop.db&quot;)
+df = pd.read_sql_query(&quot;&quot;&quot;
+SELECT cu.city, cu.segment, COUNT(*) AS orders,
+       SUM(o.total_amount) AS revenue
+FROM orders AS o
+INNER JOIN customers AS cu ON cu.customer_id = o.customer_id
+WHERE o.status = &#x27;delivered&#x27;
+GROUP BY cu.city, cu.segment
+&quot;&quot;&quot;, conn)
+
+pivot = df.pivot_table(index=&quot;city&quot;, columns=&quot;segment&quot;,
+                       values=&quot;revenue&quot;, aggfunc=&quot;sum&quot;)
+print(pivot)</code></pre></div><div class="card" id="c-W10-S20"><div class="top"><h2>W10-S20</h2><button onclick="cp('k-W10-S20',this)">Copy code</button></div><pre><code id="k-W10-S20">share = pivot[&quot;total&quot;].iloc[0] / pivot[&quot;total&quot;].sum()
+ax.set_title(f&quot;{pivot.index[0]} brings {share:.0%} of delivered revenue&quot;)</code></pre></div><script>function cp(id,btn){var t=document.getElementById(id).textContent;var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(a);
+function done(g){btn.textContent=g?'Copied':'Select the code and copy';setTimeout(function(){btn.textContent='Copy code';},1800);}
+if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){done(true);},function(){done(false);});}else{done(ok);}}
+function go(){var h=location.hash.replace('#','');if(!h)return;var e=document.getElementById('c-'+h);if(e){e.classList.add('hl');e.scrollIntoView();}}
+window.addEventListener('load',go);window.addEventListener('hashchange',go);</script></body></html>
+</body></html>

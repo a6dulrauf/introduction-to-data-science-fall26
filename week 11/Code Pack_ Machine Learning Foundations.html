@@ -1,0 +1,185 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Code Pack: Machine Learning Foundations</title><style>:root{--bg:#f7f5ef;--ink:#1b2a41;--mut:#5f6b7a;--card:#ffffff;--bd:#e0dcd0;--ac:#d9661f;--code:#1b2a41;--codefg:#f7f5ef;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}}
+:root[data-theme="dark"]{--bg:#121a26;--ink:#f1eee6;--mut:#a3b0bf;--card:#1b2636;--bd:#2c3a4e;--ac:#f08a4b;--code:#0b121b;--codefg:#f1eee6}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;background:var(--bg);color:var(--ink);font-family:Helvetica,Arial,sans-serif;padding:24px;line-height:1.5;max-width:980px}
+h1{font-family:Georgia,serif;margin:0 0 6px}h2{font-size:18px;margin:0}.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px;margin:16px 0}.card.hl{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:15px;cursor:pointer}
+pre{margin:0;background:var(--code);color:var(--codefg);border-radius:10px;padding:14px;overflow-x:auto;font-size:14px;line-height:1.45}code{font-family:'Courier New',monospace}</style></head><body><h1>Code Pack: Machine Learning Foundations</h1><p class="mut">Every code sample from the slides, ready to copy. Put students.csv (first card) in the same folder, or upload it to Colab. The slide snippets build on each other: run W11-S18 first, because it creates df, X and y. W11-S29 onwards need X2 and yc. The full file week11.py runs everything in order.</p><div class="card" id="c-file-students.csv"><div class="top"><h2>Data: students.csv</h2><button onclick="cp('k-file-students.csv',this)">Copy code</button></div><pre><code id="k-file-students.csv">student_id,hours_studied,attendance_pct,final_marks,passed
+1,1.7,64,30,no
+2,5.0,73,60,yes
+3,5.9,84,55,yes
+4,0.8,46,29,no
+5,1.8,55,40,no
+6,8.9,76,67,yes
+7,1.1,43,26,no
+8,1.7,62,28,no
+9,9.0,89,80,yes
+10,6.1,68,66,yes
+11,3.8,80,59,yes
+12,5.1,79,47,no
+13,6.5,81,61,yes
+14,3.0,68,46,no
+15,1.7,69,44,no
+16,7.6,67,68,yes
+17,6.5,81,60,yes
+18,5.1,77,57,yes
+19,7.9,64,67,yes
+20,5.4,75,56,yes
+21,9.3,83,75,yes
+22,2.3,69,41,no
+23,5.5,69,57,yes
+24,4.9,71,53,yes
+25,3.7,70,46,no
+26,5.8,66,50,yes
+27,2.6,69,38,no
+28,7.7,79,75,yes
+29,8.3,86,73,yes
+30,1.7,56,26,no
+31,4.7,80,61,yes
+32,3.0,70,46,no
+33,1.2,57,41,no
+34,8.6,88,76,yes
+35,4.4,80,50,yes
+36,1.8,77,31,no
+37,6.6,62,67,yes
+38,2.3,70,52,yes
+39,8.6,87,72,yes
+40,2.5,62,35,no
+</code></pre></div><div class="card" id="c-file-week11.py"><div class="top"><h2>Full file: week11.py</h2><button onclick="cp('k-file-week11.py',this)">Copy code</button></div><pre><code id="k-file-week11.py">import pandas as pd
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.cluster import KMeans
+
+df = pd.read_csv(&quot;students.csv&quot;)
+print(df.head())
+print(df[&quot;passed&quot;].value_counts())
+
+# regression: predict a number
+X = df[[&quot;hours_studied&quot;]]
+y = df[&quot;final_marks&quot;]
+reg = LinearRegression().fit(X, y)
+print(reg.intercept_, reg.coef_[0])
+new = pd.DataFrame({&quot;hours_studied&quot;: [6.0]})
+print(reg.predict(new))
+
+# classification: predict a category
+yc = df[&quot;passed&quot;]
+log = LogisticRegression().fit(X, yc)
+ask = pd.DataFrame({&quot;hours_studied&quot;: [2.0, 4.0, 6.0]})
+print(log.classes_)
+print(log.predict_proba(ask))
+
+X2 = df[[&quot;hours_studied&quot;, &quot;attendance_pct&quot;]]
+
+# one question only
+tree = DecisionTreeClassifier(max_depth=1, random_state=0)
+tree.fit(X2, yc)
+print(export_text(tree,
+    feature_names=list(X2.columns)))
+print(tree.score(X2, yc))
+
+# let it grow as far as it likes
+deep = DecisionTreeClassifier(random_state=0).fit(X2, yc)
+print(deep.get_depth(), deep.get_n_leaves(),
+      deep.score(X2, yc))
+
+# many trees voting
+forest = RandomForestClassifier(n_estimators=100,
+    random_state=0).fit(X2, yc)
+print(forest.score(X2, yc))
+
+# clustering: no labels used
+km = KMeans(n_clusters=3, n_init=10,
+    random_state=0).fit(X2)
+df[&quot;cluster&quot;] = km.labels_
+cols = [&quot;hours_studied&quot;, &quot;attendance_pct&quot;,
+    &quot;final_marks&quot;]
+print(df.groupby(&quot;cluster&quot;)[cols].mean().round(1))
+print(df[&quot;cluster&quot;].value_counts())
+</code></pre></div><div class="card" id="c-W11-S18"><div class="top"><h2>W11-S18  linear regression</h2><button onclick="cp('k-W11-S18',this)">Copy code</button></div><pre><code id="k-W11-S18">import pandas as pd
+from sklearn.linear_model import LinearRegression
+
+df = pd.read_csv(&quot;students.csv&quot;)
+X = df[[&quot;hours_studied&quot;]]
+y = df[&quot;final_marks&quot;]
+reg = LinearRegression().fit(X, y)
+print(reg.intercept_, reg.coef_[0])
+
+new = pd.DataFrame({&quot;hours_studied&quot;: [6.0]})
+print(reg.predict(new))</code></pre></div><div class="card" id="c-W11-S20"><div class="top"><h2>W11-S20  logistic regression</h2><button onclick="cp('k-W11-S20',this)">Copy code</button></div><pre><code id="k-W11-S20">from sklearn.linear_model import LogisticRegression
+
+log = LogisticRegression().fit(X, df[&quot;passed&quot;])
+new = pd.DataFrame({&quot;hours_studied&quot;: [2.0, 4.0, 6.0]})
+print(log.predict(new))
+print(log.predict_proba(new))</code></pre></div><div class="card" id="c-W11-S29"><div class="top"><h2>W11-S29  decision tree</h2><button onclick="cp('k-W11-S29',this)">Copy code</button></div><pre><code id="k-W11-S29">from sklearn.tree import DecisionTreeClassifier, export_text
+
+X2 = df[[&quot;hours_studied&quot;, &quot;attendance_pct&quot;]]
+tree = DecisionTreeClassifier(max_depth=1, random_state=0)
+tree.fit(X2, df[&quot;passed&quot;])
+print(export_text(tree, feature_names=list(X2.columns)))
+print(tree.score(X2, df[&quot;passed&quot;]))</code></pre></div><div class="card" id="c-W11-S30"><div class="top"><h2>W11-S30  random forest</h2><button onclick="cp('k-W11-S30',this)">Copy code</button></div><pre><code id="k-W11-S30">from sklearn.ensemble import RandomForestClassifier
+forest = RandomForestClassifier(n_estimators=100, random_state=0)
+forest.fit(X2, df[&quot;passed&quot;])
+print(forest.score(X2, df[&quot;passed&quot;]))</code></pre></div><div class="card" id="c-W11-S36"><div class="top"><h2>W11-S36  K-Means</h2><button onclick="cp('k-W11-S36',this)">Copy code</button></div><pre><code id="k-W11-S36">from sklearn.cluster import KMeans
+
+km = KMeans(n_clusters=3, n_init=10, random_state=0)
+km.fit(X2)
+df[&quot;cluster&quot;] = km.labels_
+cols = [&quot;hours_studied&quot;, &quot;attendance_pct&quot;, &quot;final_marks&quot;]
+print(df.groupby(&quot;cluster&quot;)[cols].mean().round(1))</code></pre></div><div class="card" id="c-W11-S39"><div class="top"><h2>W11-S39  reference part 1</h2><button onclick="cp('k-W11-S39',this)">Copy code</button></div><pre><code id="k-W11-S39">import pandas as pd
+from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.tree import DecisionTreeClassifier, export_text
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.cluster import KMeans
+
+df = pd.read_csv(&quot;students.csv&quot;)
+print(df.head())
+print(df[&quot;passed&quot;].value_counts())
+
+# regression: predict a number
+X = df[[&quot;hours_studied&quot;]]
+y = df[&quot;final_marks&quot;]
+reg = LinearRegression().fit(X, y)
+print(reg.intercept_, reg.coef_[0])
+new = pd.DataFrame({&quot;hours_studied&quot;: [6.0]})
+print(reg.predict(new))
+
+# classification: predict a category
+yc = df[&quot;passed&quot;]
+log = LogisticRegression().fit(X, yc)
+ask = pd.DataFrame({&quot;hours_studied&quot;: [2.0, 4.0, 6.0]})
+print(log.classes_)
+print(log.predict_proba(ask))</code></pre></div><div class="card" id="c-W11-S40"><div class="top"><h2>W11-S40  reference part 2</h2><button onclick="cp('k-W11-S40',this)">Copy code</button></div><pre><code id="k-W11-S40">X2 = df[[&quot;hours_studied&quot;, &quot;attendance_pct&quot;]]
+
+# one question only
+tree = DecisionTreeClassifier(max_depth=1, random_state=0)
+tree.fit(X2, yc)
+print(export_text(tree,
+    feature_names=list(X2.columns)))
+print(tree.score(X2, yc))
+
+# let it grow as far as it likes
+deep = DecisionTreeClassifier(random_state=0).fit(X2, yc)
+print(deep.get_depth(), deep.get_n_leaves(),
+      deep.score(X2, yc))
+
+# many trees voting
+forest = RandomForestClassifier(n_estimators=100,
+    random_state=0).fit(X2, yc)
+print(forest.score(X2, yc))
+
+# clustering: no labels used
+km = KMeans(n_clusters=3, n_init=10,
+    random_state=0).fit(X2)
+df[&quot;cluster&quot;] = km.labels_
+cols = [&quot;hours_studied&quot;, &quot;attendance_pct&quot;,
+    &quot;final_marks&quot;]
+print(df.groupby(&quot;cluster&quot;)[cols].mean().round(1))
+print(df[&quot;cluster&quot;].value_counts())</code></pre></div><script>function cp(id,btn){var t=document.getElementById(id).textContent;var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();var ok=false;try{ok=document.execCommand('copy');}catch(e){}document.body.removeChild(a);
+function done(g){btn.textContent=g?'Copied':'Select the code and copy';setTimeout(function(){btn.textContent='Copy code';},1800);}
+if(!ok&&navigator.clipboard){navigator.clipboard.writeText(t).then(function(){done(true);},function(){done(false);});}else{done(ok);}}
+function go(){var h=location.hash.replace('#','');if(!h)return;var e=document.getElementById('c-'+h);if(e){e.classList.add('hl');e.scrollIntoView();}}
+window.addEventListener('load',go);window.addEventListener('hashchange',go);</script></body></html>
+</body></html>
